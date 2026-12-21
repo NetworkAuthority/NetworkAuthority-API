@@ -35,10 +35,20 @@ type profile struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+type device struct {
+	ID string `json:"id"`
+	OwnerID string `json:"-"`
+	ProfileID string `json:"profile_id"`
+	Name string `json:"name"`
+	Platform string `json:"platform"`
+	CreatedAt time.Time `json:"created_at"`
+	LastSeenAt time.Time `json:"last_seen_at"`
+}
 type diskState struct {
 	Accounts map[string]account `json:"accounts"`
 	Sessions map[string]string `json:"sessions"`
 	Profiles map[string]profile `json:"profiles"`
+	Devices map[string]device `json:"devices"`
 }
 type store struct { mu sync.RWMutex; path string; data diskState }
 func newStore(path string) (*store,error) {
@@ -86,13 +96,7 @@ func(a *app)auth(next http.HandlerFunc)http.HandlerFunc{return func(w http.Respo
 	if !ok{writeError(w,401,"unauthorized","Invalid or expired session");return}
 	next(w,r.WithContext(withUser(r,uid)))
 }}
-func withUser(r *http.Request,id string)*http.Request{return r.WithContext(contextWithValue(r,id))}
-func contextWithValue(r *http.Request,id string) interfaceContext {return interfaceContext{r,id}}
-type interfaceContext struct{r *http.Request;id string}
-func(c interfaceContext)Done() <-chan struct{}{return c.r.Context().Done()}
-func(c interfaceContext)Err()error{return c.r.Context().Err()}
-func(c interfaceContext)Deadline()(time.Time,bool){return c.r.Context().Deadline()}
-func(c interfaceContext)Value(k any)any{if k==userIDKey{return c.id};return c.r.Context().Value(k)}
+func withUser(r *http.Request,id string)*http.Request{return r.WithContext(context.WithValue(r.Context(),userIDKey,id))}
 func currentUser(r *http.Request)string{return r.Context().Value(userIDKey).(string)}
 type credentials struct{Email string `json:"email"`;Password string `json:"password"`}
 func(a *app)register(w http.ResponseWriter,r *http.Request){
